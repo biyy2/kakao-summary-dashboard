@@ -194,8 +194,12 @@
 <div class="container">
   <div id="offlineBanner">
     <strong>⚠️ 로컬 봇 서버에 연결할 수 없습니다</strong>
-    SYNC 기능을 사용하려면 로컬 PC에서 봇 서버를 실행하세요:<br>
-    <code>cd C:\Users\sap\kakao-summary-bot &amp;&amp; .venv\Scripts\python bot_server.py</code>
+    아래 순서로 해결하세요:<br>
+    1. 봇 서버 실행:
+    <code>cd C:\Users\sap\kakao-summary-bot &amp; .venv\Scripts\python -X utf8 bot.py --with-server</code><br>
+    2. 브라우저에서 <a href="https://localhost:7747/health" target="_blank" style="color:#856404;font-weight:700">https://localhost:7747/health</a> 를 열고
+    <b>"고급 → 계속(안전하지 않음)"</b> 클릭하여 인증서 허용<br>
+    3. 이 페이지로 돌아와 SYNC 버튼 클릭
   </div>
   <div id="errorBanner">
     <strong id="errTitle">오류</strong>
@@ -246,7 +250,7 @@
 // ═══════════════════════════════════════════════════════
 //  설정
 // ═══════════════════════════════════════════════════════
-const BOT_URL   = 'http://localhost:7747';
+const BOT_URL   = 'https://localhost:7747';
 const DATA_URL  = './data/summaries.json';
 const SESSION_K = 'ksb_auth';
 
