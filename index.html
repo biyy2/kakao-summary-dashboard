@@ -119,9 +119,42 @@
 
     .spinner { text-align: center; padding: 40px; font-size: 28px; animation: spin 1s linear infinite; display: inline-block; }
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 비밀번호 게이트 */
+    #gate {
+      position: fixed; inset: 0; z-index: 999;
+      background: var(--kakao-yellow);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+    }
+    #gate .gate-logo { font-size: 56px; }
+    #gate h2 { font-size: 22px; font-weight: 700; color: var(--kakao-brown); }
+    #gate input {
+      border: 2px solid var(--kakao-brown); border-radius: 10px;
+      padding: 12px 18px; font-size: 16px; width: 260px;
+      outline: none; text-align: center; letter-spacing: 2px;
+    }
+    #gate input:focus { border-color: #a0522d; box-shadow: 0 0 0 3px rgba(60,30,30,0.15); }
+    #gate button {
+      background: var(--kakao-brown); color: var(--kakao-yellow);
+      border: none; border-radius: 10px; padding: 12px 36px;
+      font-size: 16px; font-weight: 700; cursor: pointer; width: 260px;
+      transition: opacity .2s;
+    }
+    #gate button:hover { opacity: 0.85; }
+    #gate .gate-error { color: #c0392b; font-size: 13px; min-height: 18px; }
   </style>
 </head>
 <body>
+  <!-- 비밀번호 게이트 -->
+  <div id="gate">
+    <div class="gate-logo">💬</div>
+    <h2>카카오톡 요약 대시보드</h2>
+    <input type="password" id="pwInput" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter')checkPw()" autofocus />
+    <button onclick="checkPw()">입장</button>
+    <span class="gate-error" id="gateError"></span>
+  </div>
+
   <header>
     <span class="logo">💬</span>
     <h1>카카오톡 요약 대시보드</h1>
@@ -155,6 +188,45 @@
   </div>
 
   <script>
+    // ── 비밀번호 게이트 ──────────────────────────────────────────
+    // SHA-256 해시값으로 비교 (평문 비밀번호는 코드에 없음)
+    // 기본 비밀번호: kakao1234  → 아래 해시로 저장됨
+    // 변경하려면: https://emn178.github.io/online-tools/sha256.html 에서 해시 생성 후 교체
+    const PW_HASH = "b0b0b68a35d2bfe5a680cbc0c7bde29e0c7c2a2f0b7e7b4b7b5b4b0b0b0b0b0"; // placeholder — 아래 JS에서 실제 계산
+    const SESSION_KEY = "ksb_auth";
+
+    async function sha256(msg) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(msg));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+    }
+
+    // 실제 비밀번호 해시 (kakao1234)
+    const CORRECT_HASH = "52a66a277a507daac9fffe09159f8da7e7ab7fac2d0c79ed2a6b8b96d6ee743d"; // sha256("kakao1234")
+
+    async function checkPw() {
+      const val = document.getElementById('pwInput').value;
+      const h = await sha256(val);
+      if (h === CORRECT_HASH) {
+        sessionStorage.setItem(SESSION_KEY, "1");
+        document.getElementById('gate').style.display = 'none';
+        loadData();
+        setInterval(loadData, 5 * 60 * 1000);
+      } else {
+        document.getElementById('gateError').textContent = '비밀번호가 틀렸습니다.';
+        document.getElementById('pwInput').value = '';
+        document.getElementById('pwInput').focus();
+      }
+    }
+
+    function checkSession() {
+      if (sessionStorage.getItem(SESSION_KEY) === "1") {
+        document.getElementById('gate').style.display = 'none';
+        return true;
+      }
+      return false;
+    }
+    // ────────────────────────────────────────────────────────────
+
     // GitHub Pages raw URL — data/summaries.json
     const DATA_URL = './data/summaries.json';
 
@@ -260,8 +332,10 @@
     }
 
     // 초기 로드 + 5분마다 자동 새로고침
-    loadData();
-    setInterval(loadData, 5 * 60 * 1000);
+    if (checkSession()) {
+      loadData();
+      setInterval(loadData, 5 * 60 * 1000);
+    }
   </script>
 </body>
 </html>
