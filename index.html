@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>카카오톡 요약 대시보드</title>
+  <style>
+    :root {
+      --kakao-yellow: #FEE500;
+      --kakao-brown: #3C1E1E;
+      --bg: #f5f5f5;
+      --card-bg: #ffffff;
+      --text: #222;
+      --sub: #666;
+      --border: #e0e0e0;
+      --tag-bg: #fff3cd;
+      --tag-text: #856404;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', 'Apple SD Gothic Neo', sans-serif; background: var(--bg); color: var(--text); }
+
+    header {
+      background: var(--kakao-yellow);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      position: sticky; top: 0; z-index: 100;
+    }
+    header .logo { font-size: 28px; }
+    header h1 { font-size: 20px; font-weight: 700; color: var(--kakao-brown); }
+    header .last-updated { margin-left: auto; font-size: 12px; color: var(--kakao-brown); opacity: 0.75; }
+    header .refresh-btn {
+      background: var(--kakao-brown); color: #fff;
+      border: none; border-radius: 6px; padding: 6px 14px;
+      font-size: 13px; cursor: pointer; transition: opacity .2s;
+    }
+    header .refresh-btn:hover { opacity: 0.8; }
+
+    .container { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+
+    .room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+
+    .room-card {
+      background: var(--card-bg);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .room-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
+
+    .card-header {
+      background: var(--kakao-yellow);
+      padding: 14px 18px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .card-header .room-icon { font-size: 22px; }
+    .card-header .room-name { font-weight: 700; font-size: 15px; color: var(--kakao-brown); }
+    .card-header .msg-count {
+      margin-left: auto;
+      background: var(--kakao-brown); color: var(--kakao-yellow);
+      border-radius: 20px; padding: 2px 10px; font-size: 11px; font-weight: 600;
+    }
+
+    .card-body { padding: 16px 18px; }
+    .card-meta { font-size: 11px; color: var(--sub); margin-bottom: 10px; }
+    .card-summary { font-size: 14px; line-height: 1.65; color: var(--text); }
+    .card-summary.clamped {
+      display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+    }
+
+    .card-footer { padding: 10px 18px 14px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag {
+      background: var(--tag-bg); color: var(--tag-text);
+      border-radius: 20px; padding: 3px 10px; font-size: 11px; font-weight: 500;
+    }
+
+    /* 모달 */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45); z-index: 200;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card-bg); border-radius: 16px;
+      max-width: 640px; width: 95%; max-height: 85vh;
+      overflow-y: auto; box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+      animation: slideUp .2s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .modal-header {
+      background: var(--kakao-yellow); padding: 18px 22px;
+      display: flex; align-items: center; gap: 10px;
+      position: sticky; top: 0;
+    }
+    .modal-header .modal-title { font-weight: 700; font-size: 17px; color: var(--kakao-brown); flex: 1; }
+    .modal-header .close-btn {
+      background: none; border: none; font-size: 22px;
+      color: var(--kakao-brown); cursor: pointer; line-height: 1;
+    }
+    .modal-body { padding: 22px; }
+    .modal-meta { font-size: 12px; color: var(--sub); margin-bottom: 16px; }
+    .modal-summary { font-size: 15px; line-height: 1.75; white-space: pre-wrap; }
+
+    .history-title { font-size: 13px; font-weight: 600; color: var(--sub); margin: 22px 0 10px; border-top: 1px solid var(--border); padding-top: 16px; }
+    .history-item { background: #fafafa; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--border); }
+    .history-item .hi-time { font-size: 11px; color: var(--sub); margin-bottom: 6px; }
+    .history-item .hi-text { font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+
+    /* 빈 상태 */
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--sub); }
+    .empty-state .empty-icon { font-size: 56px; margin-bottom: 14px; }
+    .empty-state p { font-size: 15px; }
+
+    .spinner { text-align: center; padding: 40px; font-size: 28px; animation: spin 1s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo">💬</span>
+    <h1>카카오톡 요약 대시보드</h1>
+    <span class="last-updated" id="lastUpdated">불러오는 중…</span>
+    <button class="refresh-btn" onclick="loadData()">새로고침</button>
+  </header>
+
+  <div class="container">
+    <div class="room-grid" id="roomGrid">
+      <div style="text-align:center;padding:60px;grid-column:1/-1">
+        <span class="spinner">⏳</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 -->
+  <div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+    <div class="modal" id="modal">
+      <div class="modal-header">
+        <span class="room-icon" id="modalIcon">💬</span>
+        <span class="modal-title" id="modalTitle"></span>
+        <button class="close-btn" onclick="closeModalDirect()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-meta" id="modalMeta"></div>
+        <div class="modal-summary" id="modalSummary"></div>
+        <div class="history-title" id="historyTitle" style="display:none">📜 이전 요약 기록</div>
+        <div id="historyList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // GitHub Pages raw URL — data/summaries.json
+    const DATA_URL = './data/summaries.json';
+
+    let currentData = null;
+
+    async function loadData() {
+      document.getElementById('lastUpdated').textContent = '불러오는 중…';
+      try {
+        const res = await fetch(DATA_URL + '?t=' + Date.now());
+        const data = await res.json();
+        currentData = data;
+        render(data);
+      } catch (e) {
+        document.getElementById('roomGrid').innerHTML =
+          '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">⚠️</div><p>데이터를 불러오지 못했습니다.<br>' + e.message + '</p></div>';
+        document.getElementById('lastUpdated').textContent = '오류';
+      }
+    }
+
+    function render(data) {
+      const rooms = data.rooms || {};
+      const keys = Object.keys(rooms);
+      const lu = data.last_updated ? new Date(data.last_updated).toLocaleString('ko-KR') : '없음';
+      document.getElementById('lastUpdated').textContent = '최종 업데이트: ' + lu;
+
+      const grid = document.getElementById('roomGrid');
+      if (!keys.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🤖</div><p>아직 요약된 대화방이 없습니다.<br>봇이 실행되면 자동으로 나타납니다.</p></div>';
+        return;
+      }
+
+      grid.innerHTML = keys.map(roomId => {
+        const room = rooms[roomId];
+        const latest = room.summaries && room.summaries.length ? room.summaries[0] : null;
+        const summaryText = latest ? latest.text : '(요약 없음)';
+        const summaryTime = latest ? new Date(latest.created_at).toLocaleString('ko-KR') : '';
+        const tags = (latest && latest.tags) ? latest.tags : [];
+        const msgCount = latest ? latest.message_count : 0;
+        const icon = iconFor(roomId);
+
+        return `<div class="room-card" onclick="openModal('${escHtml(roomId)}')">
+          <div class="card-header">
+            <span class="room-icon">${icon}</span>
+            <span class="room-name">${escHtml(room.display_name || roomId)}</span>
+            ${msgCount ? `<span class="msg-count">${msgCount}개</span>` : ''}
+          </div>
+          <div class="card-body">
+            <div class="card-meta">${summaryTime}</div>
+            <div class="card-summary clamped">${escHtml(summaryText)}</div>
+          </div>
+          ${tags.length ? `<div class="card-footer">${tags.map(t => `<span class="tag">${escHtml(t)}</span>`).join('')}</div>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function openModal(roomId) {
+      if (!currentData) return;
+      const room = currentData.rooms[roomId];
+      if (!room) return;
+      const summaries = room.summaries || [];
+      const latest = summaries[0];
+
+      document.getElementById('modalIcon').textContent = iconFor(roomId);
+      document.getElementById('modalTitle').textContent = room.display_name || roomId;
+      document.getElementById('modalMeta').textContent = latest
+        ? `최신 요약: ${new Date(latest.created_at).toLocaleString('ko-KR')} · ${latest.message_count || ''}개 메시지 기반`
+        : '요약 없음';
+      document.getElementById('modalSummary').textContent = latest ? latest.text : '아직 요약이 없습니다.';
+
+      const history = summaries.slice(1);
+      const histTitle = document.getElementById('historyTitle');
+      const histList = document.getElementById('historyList');
+      if (history.length) {
+        histTitle.style.display = '';
+        histList.innerHTML = history.map(s =>
+          `<div class="history-item">
+            <div class="hi-time">${new Date(s.created_at).toLocaleString('ko-KR')}</div>
+            <div class="hi-text">${escHtml(s.text)}</div>
+          </div>`
+        ).join('');
+      } else {
+        histTitle.style.display = 'none';
+        histList.innerHTML = '';
+      }
+
+      document.getElementById('modalOverlay').classList.add('open');
+    }
+
+    function closeModal(e) {
+      if (e.target === document.getElementById('modalOverlay')) closeModalDirect();
+    }
+    function closeModalDirect() {
+      document.getElementById('modalOverlay').classList.remove('open');
+    }
+
+    function iconFor(roomId) {
+      const icons = ['💬','🗣️','👥','📢','🏢','🎯','📌','🔔'];
+      let h = 0; for (const c of roomId) h = (h * 31 + c.charCodeAt(0)) & 0xffff;
+      return icons[h % icons.length];
+    }
+    function escHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // 초기 로드 + 5분마다 자동 새로고침
+    loadData();
+    setInterval(loadData, 5 * 60 * 1000);
+  </script>
+</body>
+</html>
